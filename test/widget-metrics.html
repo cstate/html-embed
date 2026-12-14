@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Widget metric fixtures</title>
+<style>:root{font:14px system-ui;color:#171c22;background:#f4f6f8}body{margin:0;padding:24px}h1{font-size:22px;margin:0 0 32px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));gap:32px}section{min-width:0}h2{font-size:14px;margin:0 0 12px}cstate-widget{position:static!important;width:100%;max-width:100%;transform:none!important}</style>
+<h1>Widget metric fixtures</h1><main></main><script type="module">
+import '../cstate-widget.mjs?review=20261031';
+const end=Date.now(),series=(values,step=60000)=>values.map((value,i)=>({at:new Date(end-(values.length-i-1)*step).toISOString(),value}));
+for(const [title,values,theme] of [['Operational',[41,43,42,45,48,46,44,42,null,39,38,40,41,42,40,43,42],'light'],['Dark appearance',[41,43,42,45,48,46,44,42,null,39,38,40,41,42,40,43,42],'dark'],['One reading',[42],'light'],['Zero',[0,0,null,0],'light'],['Below zero',[-4,-7,null,-5],'light'],['No readings',[null,null,null],'light']]){
+const section=document.createElement('section'),heading=document.createElement('h2');heading.textContent=title;const widget=document.createElement('cstate-widget');widget.setAttribute('show-healthy','');widget.setAttribute('metrics','api');widget.setAttribute('theme',theme);section.append(heading,widget);document.querySelector('main').append(section);widget.data={summaryStatus:'ok',baseURL:'https://status.example.com/',systems:[],metrics:{schemaVersion:1,series:[{id:'api',title:'API latency',unit:'ms',public:true,staleAfterSeconds:3600,points:series(values)}]}};
+}
+document.documentElement.dataset.result='ready';
+</script></html>

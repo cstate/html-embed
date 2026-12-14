@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Widget acceptance checks</title><h1>Widget acceptance checks</h1><ol id="checks"></ol><div id="host"></div>
+<script type="module">
+import '../cstate-widget.mjs';
+const checks=document.querySelector('#checks'),host=document.querySelector('#host');
+function check(name,pass){const row=document.createElement('li');row.textContent=(pass?'PASS: ':'FAIL: ')+name;checks.append(row);if(!pass)throw new Error(name);}
+// Keep the fixture repeatable without clearing unrelated host storage.
+sessionStorage.removeItem('cstate-widget:https://status.example.com/:card');
+const widget=document.createElement('cstate-widget');host.append(widget);
+const data={summaryStatus:'down',baseURL:'https://status.example.com/',systems:[{unresolvedIssues:[{title:'API "quoted" <text>',severity:'down',permalink:'https://status.example.com/issues/api/'}]}],records:[]};
+widget.data=data;check('Card uses the incident title',widget.shadowRoot.querySelector('h2').textContent===data.systems[0].unresolvedIssues[0].title);
+const stableLink=widget.shadowRoot.querySelector('a');stableLink.focus();widget.data=data;check('Unchanged refresh keeps controls and keyboard focus',stableLink===widget.shadowRoot.querySelector('a')&&widget.shadowRoot.activeElement===stableLink);
+widget.showUnavailable('Offline fixture');check('Failed feeds visibly become unavailable',!widget.hidden&&widget.shadowRoot.querySelector('h2').textContent==='Status unavailable');widget.data=data;
+const emptyWidget=document.createElement('cstate-widget');host.append(emptyWidget);emptyWidget.showUnavailable('First request failed');check('First-load failures are visible',!emptyWidget.hidden&&emptyWidget.shadowRoot.querySelector('h2').textContent==='Status unavailable');emptyWidget.remove();
+check('Quoted titles remain text',widget.shadowRoot.querySelectorAll('text').length===0);
+check('Update link points to the incident',widget.shadowRoot.querySelector('a').href.endsWith('/issues/api/'));
+widget.shadowRoot.querySelector('button').click();check('Dismiss hides this incident',widget.hidden);
+widget.data=data;check('Dismiss survives a refresh',widget.hidden);
+data.systems[0].unresolvedIssues[0].contentRevision='body-update';widget.data=data;check('A body-only update restores a dismissed incident',!widget.hidden);
+data.systems[0].unresolvedIssues[0].title='New incident';widget.data=data;check('A new incident becomes visible',!widget.hidden);
+widget.setAttribute('variant','compact');check('Compact displays the status',widget.shadowRoot.querySelector('.compact a').textContent==='Major outage');
+widget.setAttribute('variant','badge');check('Footer badge has no dismiss control',widget.shadowRoot.querySelector('button')===null);
+widget.setAttribute('theme','dark');check('Dark theme uses a dark surface',getComputedStyle(widget).getPropertyValue('--widget-bg').trim()==='#1b2027');
+data.summaryStatus='ok';widget.data=data;check('Healthy pages are quiet by default',widget.hidden);
+widget.setAttribute('show-healthy','');check('Healthy badge is available when requested',!widget.hidden);
+widget.removeAttribute('show-healthy');widget.setAttribute('show-records','');data.records=[{title:'Search rollout',recordType:'experiment',state:'active',pin:true,permalink:'https://status.example.com/experiments/search/'}];widget.data=data;check('Active v7 records are opt-in',!widget.hidden);
+const rect=widget.getBoundingClientRect();check('Widget fits the viewport',rect.right<=innerWidth&&rect.width<=innerWidth);
+widget.remove();
+const measured=document.createElement('cstate-widget');measured.setAttribute('show-healthy','');measured.setAttribute('metrics','api');host.append(measured);
+measured.data={summaryStatus:'ok',baseURL:'https://status.example.com/',systems:[],metrics:{schemaVersion:1,series:[{id:'api',title:'Latency',unit:'ms',public:true,staleAfterSeconds:3600,points:[0,42,null,40].map((value,i)=>({at:new Date(Date.now()-(3-i)*60000).toISOString(),value}))}]}};
+check('Measurements render as discrete readings on a visible zero-based scale',measured.shadowRoot.querySelectorAll('.metric-bar').length===3&&measured.shadowRoot.querySelector('.metric-scale').textContent.endsWith('0'));
+check('Missing readings are explicitly marked',measured.shadowRoot.querySelectorAll('.metric-missing').length===1);
+const failed=new Promise(resolve=>measured.addEventListener('cstate:error',resolve,{once:true}));
+measured.setAttribute('src',new URL('./missing-feed.json',location.href).href);
+check('Changing source immediately clears the previous page',measured.hidden&&measured.payload===null);
+await failed;check('A failed new source does not claim the old status',measured.shadowRoot.querySelector('h2').textContent==='Status unavailable'&&!measured.shadowRoot.textContent.includes('Last known:'));
+measured.remove();
+const incompatible=document.createElement('cstate-widget');host.append(incompatible);let loaded=false;incompatible.addEventListener('cstate:load',()=>{loaded=true;});
+const rejected=new Promise(resolve=>incompatible.addEventListener('cstate:error',resolve,{once:true}));incompatible.setAttribute('src',new URL('./invalid-feed.json',location.href).href);await rejected;
+check('A successful incompatible JSON response reports unavailable instead of a loaded feed',!loaded&&!incompatible.hidden&&incompatible.shadowRoot.querySelector('h2').textContent==='Status unavailable'&&incompatible.feedError.includes('homepage feed'));incompatible.remove();
+const install=document.createElement('cstate-widget');install.setAttribute('src','https://status.example.com/');check('Install markup has no internal hidden attribute',!install.hasAttribute('hidden'));
+document.documentElement.dataset.result='passed';
+</script></html>

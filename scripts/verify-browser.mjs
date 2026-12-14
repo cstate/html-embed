@@ -62,6 +62,26 @@ try {
       await page.close();
     }
   }
+  const widgetHTML=await fs.readFile(path.join(root,'test/widget-browser.html'),'utf8');
+  const awaitContract=await fs.readFile(path.join(root,'status-contract.mjs'),'utf8');
+  const widgetModule=await fs.readFile(path.join(root,'cstate-widget.mjs'),'utf8');
+  const incompatibleFeed=await fs.readFile(path.join(root,'test/invalid-feed.json'),'utf8');
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+    const page=await browser.newPage({viewport});
+    await page.route('**/*',route=>{
+      const url=route.request().url();
+      if(url==='https://widget-host.example/test/widget-browser.html')return route.fulfill({contentType:'text/html',body:widgetHTML});
+      if(url==='https://widget-host.example/status-contract.mjs')return route.fulfill({contentType:'text/javascript',body:awaitContract});
+      if(url==='https://widget-host.example/cstate-widget.mjs')return route.fulfill({contentType:'text/javascript',body:widgetModule});
+      if(url==='https://widget-host.example/test/invalid-feed.json')return route.fulfill({contentType:'application/json',body:incompatibleFeed});
+      return route.abort();
+    });
+    await page.goto('https://widget-host.example/test/widget-browser.html');
+    await page.waitForFunction(()=>document.documentElement.dataset.result==='passed');
+    assert.equal(await page.locator('#checks li').count(),23);
+    assert.equal(await page.locator('#checks li').filter({hasText:'FAIL:'}).count(),0);
+    await page.close();
+  }
   console.log('Chromium embed proof passed: hostile title/summary/kind/link stayed inert on healthy, disrupted and down pages at desktop/mobile widths.');
 } finally {
   await browser.close();

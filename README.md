@@ -4,6 +4,24 @@
 
 The snippets are compatible with the cState v7 index JSON contract. Status indicators use `summaryStatus`; the dialog can also select the highest-priority active record and show its kind, title, summary, and permalink.
 
+## Floating widget (v7 development)
+
+Open `widget.html` to configure and preview the new widget. Copy `cstate-widget.mjs` to your site's assets and add:
+
+```html
+<script type="module" src="/cstate-widget.mjs"></script>
+<cstate-widget src="https://status.example.com/" variant="card"
+  theme="system" position="bottom-left"></cstate-widget>
+```
+
+`variant` accepts `card`, `compact`, or `badge` (an inline footer badge). `theme` accepts `light`, `dark`, or `system`. Positions are `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, and `bottom-right`. Add `show-healthy` to keep the healthy indicator visible or `show-records` for active v7 operational notices. Completed, archived and future records stay out. Cards contain the incident title/status and update link; they do not copy record descriptions.
+
+The widget polls every 60 seconds (`poll="30"` changes this, minimum 10 seconds), isolates its styles in Shadow DOM, and remembers dismissal for the current update in session storage. A new incident/update reappears. Footer badges are persistent. Updates use HTTP(S) links; feed text stays text. The feed must allow cross-origin reads when hosted on another origin. No MonitorBot token or backend is required.
+
+Current v7 pages include a content revision so body-only updates reappear even without Git timestamps. Older pages keep the timestamp fallback. Use the homepage feed (`index.json`); an incompatible feed reports unavailable and retains last-known context instead of disappearing.
+
+Listen for `cstate:status`, `cstate:error`, and `cstate:dismiss` on the element for a custom host integration. `test/widget-browser.html` runs browser acceptance checks against the actual component. `npm test` also checks its v7 selection contract. Existing dot/dialog snippets remain available.
+
 ## Prerequisites
 
 * You have a cState status page set up with a [read-only API](https://github.com/cstate/cstate/wiki/API)
@@ -85,3 +103,22 @@ The idea for this project was [originally inspired](https://github.com/cstate/cs
 Contributing rules same as on main [cState repository](https://github.com/cstate/cstate)
 
 Licensed MIT, made by Mantas Vilčinskas since 2020. Thank you for your support!
+
+## v7 data selection (development source)
+
+Ship `cstate-widget.mjs` **and** `status-contract.mjs` together on your site. The configurator also needs `widget.html` and `widget-demo.mjs`. Existing dot/dialog embeds remain independent.
+
+The floating component accepts comma-separated `components` (system names), `record-types` and `metrics` IDs, plus `show-maintenance` and `show-upstreams`. Records need `show-records`; selecting explicit record types permits their completed public records as well. Metrics are approved public series only and remain opt-in. With no data options the existing healthy-hidden card behavior remains. Use `show-healthy` to keep it visible on an operational page.
+
+```html
+<script type="module" src="/cstate-widget.mjs"></script>
+<cstate-widget src="https://status.example.test/" components="API" show-maintenance show-upstreams metrics="api-latency" theme="system"></cstate-widget>
+```
+
+Selected components compute their own displayed status. Missing selections and stale upstreams are Unknown; upstream incidents never change the site's own status. Maintenance and upstream notices use a separate indicator. Metric zero/gaps/freshness are preserved and sparklines leave gaps unconnected. The support bridge vendors the same pure `status-contract.mjs`; its source test checks parity when the sibling checkout is present. These changes are local development source, not a new published package.
+
+### Widget setup and data states (v7 development)
+
+Open `widget.html`, choose Example or Your status page, and use Check source to test the actual public feed. Cross-origin status feeds must permit requests from the host page. Download both `cstate-widget.mjs` and `status-contract.mjs`, upload them together, and set Widget module path to the uploaded entry module before copying the code. No write token belongs in an embed.
+
+Missing observations stay as chart gaps, including zero-valued samples. Sparse charts show points and a time/range context. Feed errors and timeouts show Status unavailable with last-known context; successful polling restores normal status. Unchanged refreshes retain keyboard focus. Mobile preview precedes installation, with Preview/Settings/Install navigation.
